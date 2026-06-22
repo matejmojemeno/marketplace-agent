@@ -114,3 +114,66 @@ class BazosSearchResult(BaseModel):
         description="Total number of matching listings reported by Bazos.",
     )
     listings: list[BazosListing] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Query Planner schemas
+# ---------------------------------------------------------------------------
+
+
+class PlannerConstraints(BaseModel):
+    """Constraints extracted from a natural language query.
+
+    Only includes fields that Bazos can actually filter on (price, location).
+    Product-specific constraints (e.g. storage, weight) belong in
+    ``PlannerResult.semantic_attributes`` for future semantic ranking.
+    """
+
+    price_min: int | None = Field(
+        default=None,
+        description="Minimum price in CZK.",
+    )
+    price_max: int | None = Field(
+        default=None,
+        description="Maximum price in CZK.",
+    )
+    location: str | None = Field(
+        default=None,
+        description="City name or postal code for location filtering.",
+    )
+    radius_km: int | None = Field(
+        default=None,
+        description="Search radius in km from the location.",
+    )
+
+
+class PlannerResult(BaseModel):
+    """Output of the query planner.
+
+    Produced by an LLM that analyses a user's natural language query and
+    generates structured retrieval instructions for the Bazos crawler.
+    """
+
+    category: str | None = Field(
+        default=None,
+        description=(
+            "Bazos category code (e.g. 'nabytek', 'auto'). "
+            "None if the category cannot be determined."
+        ),
+    )
+    retrieval_queries: list[str] = Field(
+        description=(
+            "Czech search keywords for bazos.cz. "
+            "1–8 queries depending on specificity of the user request."
+        ),
+        min_length=1,
+        max_length=8,
+    )
+    constraints: PlannerConstraints = Field(default_factory=PlannerConstraints)
+    semantic_attributes: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Descriptive attributes for future semantic ranking "
+            "(e.g. 'šedá', 'malý byt', 'lehký')."
+        ),
+    )
